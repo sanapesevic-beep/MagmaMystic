@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.logging.Logger;
 
 public class SchematicHelper {
-    public static EditSession paste(File file, Location loc, List<Location> chests, Logger log) {
+    public static EditSession paste(File file, Location loc, List<Location> barrels, Logger log) {
         ClipboardFormat format = ClipboardFormats.findByFile(file);
         if (format == null) return null;
         try (ClipboardReader reader = format.getReader(new FileInputStream(file))) {
@@ -35,12 +35,12 @@ public class SchematicHelper {
                 for (int y = min.y(); y <= max.y(); y++) {
                     for (int z = min.z(); z <= max.z(); z++) {
                         Block b = loc.getWorld().getBlockAt(x, y, z);
-                        if (b.getType() == Material.CHEST || b.getType() == Material.TRAPPED_CHEST) found.add(b.getLocation());
+                        if (b.getType() == Material.BARREL) found.add(b.getLocation());
                     }
                 }
             }
             Collections.shuffle(found);
-            for (int i = 0; i < Math.min(4, found.size()); i++) chests.add(found.get(i));
+            for (int i = 0; i < Math.min(4, found.size()); i++) barrels.add(found.get(i));
             for (int i = 4; i < found.size(); i++) found.get(i).getBlock().setType(Material.AIR);
             return session;
         } catch (Exception e) {
