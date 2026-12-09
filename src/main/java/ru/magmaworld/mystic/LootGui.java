@@ -51,7 +51,7 @@ public class LootGui implements Listener {
 
         for (Location loc : plugin.barrels) {
             if (!(loc.getBlock().getState() instanceof Barrel barrel)) continue;
-            Inventory inv = barrel.getBlockInventory();
+            Inventory inv = barrel.getInventory();
             inv.clear();
             Collections.shuffle(pool);
             List<Integer> slots = new ArrayList<>();
@@ -64,4 +64,4 @@ public class LootGui implements Listener {
             }
         }
     }
-    }
+}
