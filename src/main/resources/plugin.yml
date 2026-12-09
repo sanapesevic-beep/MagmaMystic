@@ -1,9 +1,10 @@
 name: MagmaMystic
-version: 1.0
+version: 2.0
 main: ru.magmaworld.mystic.MysticPlugin
 api-version: '1.21'
+depend: [WorldEdit]
 commands:
   mystic:
-    description: Управление мистическим сундуком
+    description: Управление мистическими сундуками
     permission: magma.mystic.admin
     
