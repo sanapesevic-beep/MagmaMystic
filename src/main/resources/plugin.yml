@@ -1,0 +1,9 @@
+name: MagmaMystic
+version: 1.0
+main: ru.magmaworld.mystic.MysticPlugin
+api-version: '1.21'
+commands:
+  mystic:
+    description: Управление мистическим сундуком
+    permission: magma.mystic.admin
+    
