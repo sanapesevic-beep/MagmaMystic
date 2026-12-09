@@ -6,13 +6,13 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
-import org.bukkit.block.*;
+import org.bukkit.block.Barrel;
 import org.bukkit.command.*;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -23,29 +23,30 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class MysticPlugin extends JavaPlugin implements Listener {
-    private Location center;
-    private final List<Location> chests = new ArrayList<>();
-    private final List<TextDisplay> holos = new ArrayList<>();
-    private EditSession session;
-    private String rarity = "common";
-    private boolean locked = true;
-    private int cooldown = 1800, timer = 0;
-    private final List<String> rarities = List.of("common", "epic", "legendary", "donate");
+    public Location center;
+    public final List<Location> barrels = new ArrayList<>();
+    public final List<UUID> holoIds = new ArrayList<>();
+    public EditSession session;
+    public String rarity = "common";
+    public boolean locked = true;
+    public int cooldown = 1800, timer = 0;
+    public final List<String> rarities = List.of("common", "epic", "legendary", "donate");
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         new File(getDataFolder(), "schematics").mkdirs();
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new LootGui(this), this);
         new BukkitRunnable() {
             @Override
             public void run() {
                 if (center != null) {
                     if (locked) {
-                        if (--timer > 0) updateHolos("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &c" + fmt(timer));
+                        if (--timer > 0) updateHolos("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e" + fmt(timer));
                         else {
                             locked = false;
-                            fillChests();
+                            LootGui.fillBarrels(MysticPlugin.this);
                             updateHolos("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ!");
                             Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук (" + rarityName(rarity) + "&f) &aоткрылся&f!"));
                             center.getWorld().playSound(center, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1.2f);
@@ -88,24 +89,30 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         }
         if (loc == null) return;
         center = loc; locked = true; timer = 300;
+        loc.getChunk().setForceLoaded(true);
 
         File[] files = new File(getDataFolder(), "schematics").listFiles((d, n) -> n.endsWith(".schem") || n.endsWith(".schematic"));
-        if (files != null && files.length > 0) session = SchematicHelper.paste(files[ThreadLocalRandom.current().nextInt(files.length)], loc, chests, getLogger());
-        if (chests.isEmpty()) { loc.getBlock().setType(Material.CHEST); chests.add(loc); }
+        if (files != null && files.length > 0) session = SchematicHelper.paste(files[ThreadLocalRandom.current().nextInt(files.length)], loc, barrels, getLogger());
+        if (barrels.isEmpty()) { loc.getBlock().setType(Material.BARREL); barrels.add(loc); }
 
-        for (Location c : chests) {
-            holos.add(w.spawn(c.clone().add(0.5, 1.5, 0.5), TextDisplay.class, d -> {
+        for (Location c : barrels) {
+            TextDisplay td = w.spawn(c.clone().add(0.5, 1.5, 0.5), TextDisplay.class, d -> {
                 d.setBillboard(Display.Billboard.CENTER);
-                d.text(color("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &c05:00"));
-            }));
+                d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                d.setShadowed(true);
+                d.text(color("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e05:00"));
+            });
+            holoIds.add(td.getUniqueId());
         }
-        Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук (" + rarityName(rarity) + "&f, шт: " + chests.size() + ") на &c" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+        Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук (" + rarityName(rarity) + "&f, шт: " + barrels.size() + ") на &c" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
     }
 
-    private void updateHolos(String t) { Component c = color(t); holos.forEach(h -> { if (h != null && h.isValid()) h.text(c); }); }
-    private void cleanup() {
-        holos.forEach(h -> { if (h != null) h.remove(); }); holos.clear();
-        chests.forEach(l -> l.getBlock().setType(Material.AIR)); chests.clear();
+    private void updateHolos(String t) { Component c = color(t); holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof TextDisplay td) td.text(c); }); }
+
+    public void cleanup() {
+        holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof Entity e) e.remove(); }); holoIds.clear();
+        barrels.forEach(l -> l.getBlock().setType(Material.AIR)); barrels.clear();
+        if (center != null) center.getChunk().setForceLoaded(false);
         if (session != null && center != null) {
             try (EditSession u = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(center.getWorld()))) { session.undo(u); } catch (Exception ignored) {}
             session = null;
@@ -113,28 +120,23 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         center = null;
     }
 
-    private void fillChests() {
-        ConfigurationSection sec = getConfig().getConfigurationSection("loot." + rarity);
-        if (sec == null) return;
-        for (Location c : chests) {
-            if (!(c.getBlock().getState() instanceof Chest ch)) continue;
-            Inventory inv = ch.getBlockInventory(); inv.clear();
-            List<Integer> slots = new ArrayList<>(); for (int i = 0; i < 27; i++) slots.add(i);
-            for (String k : sec.getKeys(false)) {
-                if (slots.isEmpty()) break;
-                ItemStack it = sec.getItemStack(k + ".item");
-                if (it != null && ThreadLocalRandom.current().nextDouble(100) < sec.getDouble(k + ".chance", 50))
-                    inv.setItem(slots.remove(ThreadLocalRandom.current().nextInt(slots.size())), it.clone());
-            }
-        }
-    }
-
     @EventHandler public void onOpen(PlayerInteractEvent e) {
-        if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && chests.contains(e.getClickedBlock().getLocation()) && locked) {
+        if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && barrels.contains(e.getClickedBlock().getLocation()) && locked) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(color("&d[Ивенты] &cЗакрыто! Осталось: &e" + fmt(timer)));
         }
     }
+
+    @EventHandler public void onClose(InventoryCloseEvent e) {
+        if (locked || center == null || !(e.getInventory().getHolder() instanceof Barrel b)) return;
+        if (!barrels.contains(b.getLocation())) return;
+        boolean allEmpty = barrels.stream().allMatch(l -> !(l.getBlock().getState() instanceof Barrel br) || br.getInventory().isEmpty());
+        if (allEmpty) {
+            cleanup();
+            Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук был полностью опустошён и исчез!"));
+        }
+    }
+
     private boolean prot(Location l) { return center != null && l.getWorld().equals(center.getWorld()) && l.distanceSquared(center) <= 400; }
     @EventHandler public void onBreak(BlockBreakEvent e) { if (prot(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler public void onPlace(BlockPlaceEvent e) { if (prot(e.getBlock().getLocation())) e.setCancelled(true); }
@@ -142,19 +144,14 @@ public class MysticPlugin extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String l, String[] a) {
-        if (a.length == 0) { s.sendMessage(color("&e/mystic start [common|epic|legendary|donate] | addloot <редкость> <шанс> | stop")); return true; }
+        if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] | open | stop | loot <common|epic|legendary|donate>")); return true; }
         if (a[0].equalsIgnoreCase("start")) { spawnEvent(a.length >= 2 ? a[1] : null); cooldown = 1800; }
+        else if (a[0].equalsIgnoreCase("open")) { timer = 1; s.sendMessage(color("&aОткрывается через 1 секунду!")); }
         else if (a[0].equalsIgnoreCase("stop")) { cleanup(); s.sendMessage(color("&aОстановлено.")); }
-        else if (a[0].equalsIgnoreCase("addloot") && s instanceof Player p && a.length >= 3 && rarities.contains(a[1].toLowerCase())) {
-            ItemStack hand = p.getInventory().getItemInMainHand();
-            if (hand.getType() == Material.AIR) { p.sendMessage(color("&cВозьмите предмет в руку!")); return true; }
-            String path = "loot." + a[1].toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8);
-            getConfig().set(path + ".chance", Double.parseDouble(a[2]));
-            getConfig().set(path + ".item", hand);
-            saveConfig();
-            p.sendMessage(color("&aДобавлено в " + rarityName(a[1]) + " &a(" + a[2] + "%)"));
+        else if (a[0].equalsIgnoreCase("loot") && s instanceof Player p && a.length >= 2 && rarities.contains(a[1].toLowerCase())) {
+            LootGui.open(this, p, a[1].toLowerCase());
         }
         return true;
     }
     private String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
-                }
+             }
