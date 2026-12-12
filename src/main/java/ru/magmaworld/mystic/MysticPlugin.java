@@ -13,6 +13,7 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -142,6 +143,15 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     @EventHandler public void onPlace(BlockPlaceEvent e) { if (prot(e.getBlock().getLocation())) e.setCancelled(true); }
     @EventHandler public void onExp(EntityExplodeEvent e) { e.blockList().removeIf(b -> prot(b.getLocation())); }
 
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent e) {
+        String msg = e.getMessage().toLowerCase().trim();
+        if (msg.equals("/events") || msg.startsWith("/events ")) {
+            e.setCancelled(true);
+            EventsGui.open(this, e.getPlayer());
+        }
+    }
+
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String l, String[] a) {
         String name = cmd.getName().toLowerCase();
@@ -175,12 +185,4 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     }
 
     public String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onCommandPreprocess(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
-        String msg = e.getMessage().toLowerCase().trim();
-        if (msg.equals("/events") || msg.startsWith("/events ")) {
-            e.setCancelled(true);
-            EventsGui.open(this, e.getPlayer());
-        }
-    }
-
+}
