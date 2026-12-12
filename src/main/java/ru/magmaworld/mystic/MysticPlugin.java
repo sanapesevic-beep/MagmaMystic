@@ -176,3 +176,12 @@ public class MysticPlugin extends JavaPlugin implements Listener {
 
     public String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
             }
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandPreprocess(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
+        String msg = e.getMessage().toLowerCase().trim();
+        if (msg.equals("/events") || msg.startsWith("/events ")) {
+            e.setCancelled(true);
+            EventsGui.open(this, e.getPlayer());
+        }
+    }
+
