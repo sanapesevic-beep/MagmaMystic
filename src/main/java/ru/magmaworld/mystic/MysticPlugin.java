@@ -17,7 +17,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
-
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -38,22 +37,23 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         new File(getDataFolder(), "schematics").mkdirs();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new LootGui(this), this);
+        getServer().getPluginManager().registerEvents(new EventsGui(this), this);
         new BukkitRunnable() {
             @Override
             public void run() {
                 if (center != null) {
                     if (locked) {
-                        if (--timer > 0) updateHolos("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e" + fmt(timer));
+                        if (--timer > 0) updateHolos("&6&lМАГМОВЫЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e" + fmt(timer));
                         else {
                             locked = false;
                             LootGui.fillBarrels(MysticPlugin.this);
-                            updateHolos("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ!");
-                            Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук (" + rarityName(rarity) + "&f) &aоткрылся&f!"));
+                            updateHolos("&6&lМАГМОВЫЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ!");
+                            Bukkit.broadcast(color("&d⚡ Ивенты &8» &fМагмовый тайник (" + rarityName(rarity) + "&f) &aоткрылся&f!"));
                             center.getWorld().playSound(center, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1.2f);
                         }
                     } else if (--timer <= -300) {
                         cleanup();
-                        Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук исчез."));
+                        Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магмовый тайник исчез."));
                     }
                     return;
                 }
@@ -66,10 +66,10 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     public Component color(String s) { return LegacyComponentSerializer.legacySection().deserialize(s.replace("&", "§")); }
     public String rarityName(String r) {
         return switch (r.toLowerCase()) {
-            case "epic" -> "&5&lЭПИЧЕСКИЙ";
-            case "legendary" -> "&6&lЛЕГЕНДАРНЫЙ";
-            case "donate" -> "&c&lДОНАТНЫЙ";
-            default -> "&f&lОБЫЧНЫЙ";
+            case "epic" -> "&5Эпический";
+            case "legendary" -> "&6Легендарный";
+            case "donate" -> "&cДонатный";
+            default -> "&fОбычный";
         };
     }
 
@@ -100,11 +100,11 @@ public class MysticPlugin extends JavaPlugin implements Listener {
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
                 d.setShadowed(true);
-                d.text(color("&d&lМИСТИЧЕСКИЙ СУНДУК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e05:00"));
+                d.text(color("&6&lМАГМОВЫЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e05:00"));
             });
             holoIds.add(td.getUniqueId());
         }
-        Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук (" + rarityName(rarity) + "&f, шт: " + barrels.size() + ") на &c" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+        Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Появился &fМагмовый тайник &7(" + rarityName(rarity) + "&7) на координатах: &e" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
     }
 
     private void updateHolos(String t) { Component c = color(t); holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof TextDisplay td) td.text(c); }); }
@@ -123,7 +123,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     @EventHandler public void onOpen(PlayerInteractEvent e) {
         if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && barrels.contains(e.getClickedBlock().getLocation()) && locked) {
             e.setCancelled(true);
-            e.getPlayer().sendMessage(color("&d[Ивенты] &cЗакрыто! Осталось: &e" + fmt(timer)));
+            e.getPlayer().sendMessage(color("&d⚡ Ивенты &8» &cТайник ещё закрыт! Осталось: &e" + fmt(timer)));
         }
     }
 
@@ -133,7 +133,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         boolean allEmpty = barrels.stream().allMatch(l -> !(l.getBlock().getState() instanceof Barrel br) || br.getInventory().isEmpty());
         if (allEmpty) {
             cleanup();
-            Bukkit.broadcast(color("&d[Ивенты] &fМистический сундук был полностью опустошён и исчез!"));
+            Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магмовый тайник был полностью опустошён и исчез."));
         }
     }
 
@@ -144,6 +144,17 @@ public class MysticPlugin extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String l, String[] a) {
+        String name = cmd.getName().toLowerCase();
+        if (name.equals("events")) {
+            if (s instanceof Player p) EventsGui.open(this, p);
+            else s.sendMessage("Команда только для игроков.");
+            return true;
+        }
+        if (name.equals("event")) {
+            sendEventStatus(s);
+            if (a.length == 0) s.sendMessage(color("&7Все ивенты сервера: &d/events"));
+            return true;
+        }
         if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] | open | stop | loot <common|epic|legendary|donate>")); return true; }
         if (a[0].equalsIgnoreCase("start")) { spawnEvent(a.length >= 2 ? a[1] : null); cooldown = 1800; }
         else if (a[0].equalsIgnoreCase("open")) { timer = 1; s.sendMessage(color("&aОткрывается через 1 секунду!")); }
@@ -153,5 +164,15 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         }
         return true;
     }
-    private String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
-             }
+
+    private void sendEventStatus(CommandSender s) {
+        if (center != null) {
+            String state = locked ? "&eоткроется через " + fmt(timer) : "&aуже открыт";
+            s.sendMessage(color("&d⚡ Ивенты &8» &fМагмовый тайник &7(" + rarityName(rarity) + "&7) активен на &e" + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ() + " &7(" + state + "&7)"));
+        } else {
+            s.sendMessage(color("&d⚡ Ивенты &8» &7Следующий &fМагмовый тайник &7появится через: &e" + fmt(cooldown)));
+        }
+    }
+
+    public String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
+            }
