@@ -5,6 +5,10 @@ api-version: '1.21'
 depend: [WorldEdit]
 commands:
   mystic:
-    description: Управление мистическими сундуками
+    description: Управление магмовыми тайниками
     permission: magma.mystic.admin
+  event:
+    description: Информация о ближайшем ивенте
+  events:
+    description: Открыть меню ивентов сервера
     
