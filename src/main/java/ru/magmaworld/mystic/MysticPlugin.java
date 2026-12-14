@@ -29,7 +29,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     public EditSession session;
     public String rarity = "common";
     public boolean locked = true;
-    public int cooldown = 1800, timer = 0;
+    public int timer = 0;
     public final List<String> rarities = List.of("common", "epic", "legendary", "donate");
 
     @Override
@@ -56,9 +56,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
                         cleanup();
                         Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магмовый тайник исчез."));
                     }
-                    return;
                 }
-                if (--cooldown <= 0) { spawnEvent(null); cooldown = 1800; }
             }
         }.runTaskTimer(this, 20L, 20L);
     }
@@ -166,7 +164,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
             return true;
         }
         if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] | open | stop | loot <common|epic|legendary|donate>")); return true; }
-        if (a[0].equalsIgnoreCase("start")) { spawnEvent(a.length >= 2 ? a[1] : null); cooldown = 1800; }
+        if (a[0].equalsIgnoreCase("start")) { spawnEvent(a.length >= 2 ? a[1] : null); }
         else if (a[0].equalsIgnoreCase("open")) { timer = 1; s.sendMessage(color("&aОткрывается через 1 секунду!")); }
         else if (a[0].equalsIgnoreCase("stop")) { cleanup(); s.sendMessage(color("&aОстановлено.")); }
         else if (a[0].equalsIgnoreCase("loot") && s instanceof Player p && a.length >= 2 && rarities.contains(a[1].toLowerCase())) {
@@ -180,9 +178,9 @@ public class MysticPlugin extends JavaPlugin implements Listener {
             String state = locked ? "&eоткроется через " + fmt(timer) : "&aуже открыт";
             s.sendMessage(color("&d⚡ Ивенты &8» &fМагмовый тайник &7(" + rarityName(rarity) + "&7) активен на &e" + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ() + " &7(" + state + "&7)"));
         } else {
-            s.sendMessage(color("&d⚡ Ивенты &8» &7Следующий &fМагмовый тайник &7появится через: &e" + fmt(cooldown)));
+            s.sendMessage(color("&d⚡ Ивенты &8» &7Активного &fМагмового тайника &7сейчас нет. Голосование за ивенты: &e/golos"));
         }
     }
 
     public String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
-}
+        }
