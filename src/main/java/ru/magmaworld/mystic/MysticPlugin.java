@@ -123,6 +123,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     private void updateHolos(String t) { Component c = color(t); holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof TextDisplay td) td.text(c); }); }
 
     public void cleanup() {
+        LootGui.secretBarrels.clear();
         holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof Entity e) e.remove(); }); holoIds.clear();
         barrels.forEach(l -> l.getBlock().setType(Material.AIR)); barrels.clear();
         if (center != null) center.getChunk().setForceLoaded(false);
