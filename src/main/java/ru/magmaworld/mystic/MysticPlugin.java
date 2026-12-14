@@ -108,3 +108,86 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         }
     }
     
+    private void updateHolos(String t) { Component c = color(t); holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof TextDisplay td) td.text(c); }); }
+
+    public void cleanup() {
+        holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof Entity e) e.remove(); }); holoIds.clear();
+        barrels.forEach(l -> l.getBlock().setType(Material.AIR)); barrels.clear();
+        if (center != null) center.getChunk().setForceLoaded(false);
+        if (session != null && center != null) {
+            try (EditSession u = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(center.getWorld()))) { session.undo(u); } catch (Exception ignored) {}
+            session = null;
+        }
+        center = null;
+    }
+
+    @EventHandler public void onOpen(PlayerInteractEvent e) {
+        if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && barrels.contains(e.getClickedBlock().getLocation()) && locked) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(color("&d⚡ Ивенты &8» &cТайник ещё закрыт! Осталось: &e" + fmt(timer)));
+        }
+    }
+
+    @EventHandler public void onClose(InventoryCloseEvent e) {
+        if (locked || center == null || !(e.getInventory().getHolder() instanceof Barrel b)) return;
+        if (!barrels.contains(b.getLocation())) return;
+        boolean allEmpty = barrels.stream().allMatch(l -> !(l.getBlock().getState() instanceof Barrel br) || br.getInventory().isEmpty());
+        if (allEmpty) {
+            cleanup();
+            Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магматический тайник был полностью опустошён и исчез."));
+        }
+    }
+
+    private boolean prot(Location l) { return center != null && l.getWorld().equals(center.getWorld()) && l.distanceSquared(center) <= 400; }
+    @EventHandler public void onBreak(BlockBreakEvent e) { if (prot(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void onPlace(BlockPlaceEvent e) { if (prot(e.getBlock().getLocation())) e.setCancelled(true); }
+    @EventHandler public void onExp(EntityExplodeEvent e) { e.blockList().removeIf(b -> prot(b.getLocation())); }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommandPreprocess(PlayerCommandPreprocessEvent e) {
+        String msg = e.getMessage().toLowerCase().trim();
+        if (msg.equals("/events") || msg.startsWith("/events ")) {
+            e.setCancelled(true);
+            EventsGui.open(this, e.getPlayer());
+        }
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String l, String[] a) {
+        String name = cmd.getName().toLowerCase();
+        if (name.equals("events")) {
+            if (s instanceof Player p) EventsGui.open(this, p);
+            else s.sendMessage("Команда только для игроков.");
+            return true;
+        }
+        if (name.equals("event")) {
+            sendEventStatus(s);
+            if (a.length == 0) s.sendMessage(color("&7Все ивенты сервера: &d/events"));
+            return true;
+        }
+        if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] / open / stop / loot <common / epic / legendary / donate>")); return true; }
+        if (a[0].equalsIgnoreCase("start")) {
+            spawnEvent(a.length >= 2 ? a[1] : null);
+            if (s instanceof Player && center != null) {
+                s.sendMessage(color("&d⚡ Ивенты &8» &7Магматический тайник (" + rarityName(rarity) + "&7) создан на &e" + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ()));
+            }
+        }
+        else if (a[0].equalsIgnoreCase("open")) { timer = 1; s.sendMessage(color("&aОткрывается через 1 секунду!")); }
+        else if (a[0].equalsIgnoreCase("stop")) { cleanup(); s.sendMessage(color("&aОстановлено.")); }
+        else if (a[0].equalsIgnoreCase("loot") && s instanceof Player p && a.length >= 2 && rarities.contains(a[1].toLowerCase())) {
+            LootGui.open(this, p, a[1].toLowerCase());
+        }
+        return true;
+    }
+
+    private void sendEventStatus(CommandSender s) {
+        if (center != null) {
+            String state = locked ? "&eоткроется через " + fmt(timer) : "&aуже открыт";
+            s.sendMessage(color("&d⚡ Ивенты &8» &fМагматический тайник &7(" + rarityName(rarity) + "&7) активен на &e" + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ() + " &7(" + state + "&7)"));
+        } else {
+            s.sendMessage(color("&d⚡ Ивенты &8» &7Активного &fМагматического тайника &7сейчас нет. Голосование за ивенты: &e/golos"));
+        }
+    }
+
+    public String fmt(int s) { return String.format("%02d:%02d", s / 60, s % 60); }
+}
