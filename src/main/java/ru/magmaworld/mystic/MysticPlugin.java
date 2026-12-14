@@ -6,13 +6,11 @@ import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
-import org.bukkit.block.Barrel;
 import org.bukkit.command.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.*;
@@ -30,7 +28,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     public String rarity = "common";
     public boolean locked = true;
     public int timer = 0;
-    public final List<String> rarities = List.of("common", "epic", "legendary", "donate");
+    public final List<String> rarities = List.of("common", "rare", "epic", "legendary");
 
     @Override
     public void onEnable() {
@@ -47,14 +45,29 @@ public class MysticPlugin extends JavaPlugin implements Listener {
                         if (--timer > 0) updateHolos("&6&lМАГМАТИЧЕСКИЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&fОткроется через: &e" + fmt(timer));
                         else {
                             locked = false;
+                            timer = 300;
                             LootGui.fillBarrels(MysticPlugin.this);
-                            updateHolos("&6&lМАГМАТИЧЕСКИЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ!");
+                            updateHolos("&6&lМАГМАТИЧЕСКИЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ! &7(" + fmt(timer) + ")");
                             Bukkit.broadcast(color("&d⚡ Ивенты &8» &fМагматический тайник (" + rarityName(rarity) + "&f) &aоткрылся&f!"));
                             center.getWorld().playSound(center, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1.2f);
                         }
-                    } else if (--timer <= -300) {
-                        cleanup();
-                        Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магматический тайник исчез."));
+                    } else {
+                        if (--timer > 0) {
+                            updateHolos("&6&lМАГМАТИЧЕСКИЙ ТАЙНИК\n&7Редкость: " + rarityName(rarity) + "\n&a&lОТКРЫТ! &7(" + fmt(timer) + ")");
+                            if (timer <= 5) {
+                                center.getWorld().spawnParticle(Particle.FLAME, center.clone().add(0.5, 1.0, 0.5), 25, 1.5, 1.0, 1.5, 0.05);
+                                center.getWorld().playSound(center, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.5f);
+                            }
+                        } else {
+                            Location fx = center.clone().add(0.5, 1.0, 0.5);
+                            fx.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, fx, 2);
+                            fx.getWorld().spawnParticle(Particle.LAVA, fx, 40, 2.0, 1.5, 2.0, 0.1);
+                            fx.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, fx, 60, 2.5, 1.5, 2.5, 0.08);
+                            fx.getWorld().playSound(fx, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.8f);
+                            fx.getWorld().playSound(fx, Sound.BLOCK_BEACON_DEACTIVATE, 1.2f, 0.7f);
+                            cleanup();
+                            Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магматический тайник красиво растворился в воздухе."));
+                        }
                     }
                 }
             }
@@ -65,20 +78,19 @@ public class MysticPlugin extends JavaPlugin implements Listener {
     public Component color(String s) { return LegacyComponentSerializer.legacySection().deserialize(s.replace("&", "§")); }
     public String rarityName(String r) {
         return switch (r.toLowerCase()) {
+            case "rare" -> "&bРедкий";
             case "epic" -> "&5Эпический";
             case "legendary" -> "&6Легендарный";
-            case "donate" -> "&cДонатный";
             default -> "&fОбычный";
         };
     }
-
-    public void spawnEvent(String forced) {
+        public void spawnEvent(String forced) {
         cleanup();
         World w = Bukkit.getWorld("world");
         if (w == null) return;
         int roll = ThreadLocalRandom.current().nextInt(100);
         rarity = (forced != null && rarities.contains(forced.toLowerCase())) ? forced.toLowerCase()
-                : (roll < 45 ? "common" : roll < 75 ? "epic" : roll < 92 ? "legendary" : "donate");
+                : (roll < 45 ? "common" : roll < 75 ? "rare" : roll < 92 ? "epic" : "legendary");
 
         Location loc = null;
         for (int i = 0; i < 30; i++) {
@@ -107,7 +119,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
             holoIds.add(td.getUniqueId());
         }
     }
-    
+
     private void updateHolos(String t) { Component c = color(t); holoIds.forEach(id -> { if (Bukkit.getEntity(id) instanceof TextDisplay td) td.text(c); }); }
 
     public void cleanup() {
@@ -120,21 +132,10 @@ public class MysticPlugin extends JavaPlugin implements Listener {
         }
         center = null;
     }
-
-    @EventHandler public void onOpen(PlayerInteractEvent e) {
+        @EventHandler public void onOpen(PlayerInteractEvent e) {
         if (e.getHand() == EquipmentSlot.HAND && e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && barrels.contains(e.getClickedBlock().getLocation()) && locked) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(color("&d⚡ Ивенты &8» &cТайник ещё закрыт! Осталось: &e" + fmt(timer)));
-        }
-    }
-
-    @EventHandler public void onClose(InventoryCloseEvent e) {
-        if (locked || center == null || !(e.getInventory().getHolder() instanceof Barrel b)) return;
-        if (!barrels.contains(b.getLocation())) return;
-        boolean allEmpty = barrels.stream().allMatch(l -> !(l.getBlock().getState() instanceof Barrel br) || br.getInventory().isEmpty());
-        if (allEmpty) {
-            cleanup();
-            Bukkit.broadcast(color("&d⚡ Ивенты &8» &7Магматический тайник был полностью опустошён и исчез."));
         }
     }
 
@@ -165,7 +166,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
             if (a.length == 0) s.sendMessage(color("&7Все ивенты сервера: &d/events"));
             return true;
         }
-        if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] / open / stop / loot <common / epic / legendary / donate>")); return true; }
+        if (a.length == 0) { s.sendMessage(color("&e/mystic start [редкость] / open / stop / loot <common / rare / epic / legendary>")); return true; }
         if (a[0].equalsIgnoreCase("start")) {
             spawnEvent(a.length >= 2 ? a[1] : null);
             if (s instanceof Player && center != null) {
@@ -182,7 +183,7 @@ public class MysticPlugin extends JavaPlugin implements Listener {
 
     private void sendEventStatus(CommandSender s) {
         if (center != null) {
-            String state = locked ? "&eоткроется через " + fmt(timer) : "&aуже открыт";
+            String state = locked ? "&eоткроется через " + fmt(timer) : "&aоткрыт (исчезнет через " + fmt(timer) + ")";
             s.sendMessage(color("&d⚡ Ивенты &8» &fМагматический тайник &7(" + rarityName(rarity) + "&7) активен на &e" + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ() + " &7(" + state + "&7)"));
         } else {
             s.sendMessage(color("&d⚡ Ивенты &8» &7Активного &fМагматического тайника &7сейчас нет. Голосование за ивенты: &e/golos"));
