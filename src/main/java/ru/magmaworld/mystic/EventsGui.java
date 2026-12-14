@@ -39,7 +39,7 @@ public class EventsGui implements Listener {
 
         ItemStack chest = new ItemStack(Material.RESPAWN_ANCHOR);
         ItemMeta meta = chest.getItemMeta();
-        meta.displayName(line(plugin, "&6&lМагмовый тайник"));
+        meta.displayName(line(plugin, "&6&lМагматический тайник"));
 
         List<Component> lore = new ArrayList<>();
         lore.add(line(plugin, "&7Появляется в случайном"));
