@@ -53,7 +53,7 @@ public class EventsGui implements Listener {
             lore.add(line(plugin, plugin.locked ? "&8▪ &fДо открытия: &e" + plugin.fmt(plugin.timer) : "&8▪ &fСостояние: &aОткрыт!"));
         } else {
             lore.add(line(plugin, "&8▪ &fСтатус: &eОжидание"));
-            lore.add(line(plugin, "&8▪ &fДо спавна: &e" + plugin.fmt(plugin.cooldown)));
+            lore.add(line(plugin, "&8▪ &fЗапуск: &eЧерез /golos"));
         }
 
         lore.add(line(plugin, ""));
