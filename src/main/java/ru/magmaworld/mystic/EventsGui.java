@@ -50,7 +50,7 @@ public class EventsGui implements Listener {
             lore.add(line(plugin, "&8▪ &fСтатус: &aАктивен"));
             lore.add(line(plugin, "&8▪ &fРедкость: " + plugin.rarityName(plugin.rarity)));
             lore.add(line(plugin, "&8▪ &fКоординаты: &e" + plugin.center.getBlockX() + " " + plugin.center.getBlockY() + " " + plugin.center.getBlockZ()));
-            lore.add(line(plugin, plugin.locked ? "&8▪ &fДо открытия: &e" + plugin.fmt(plugin.timer) : "&8▪ &fСостояние: &aОткрыт!"));
+            lore.add(line(plugin, plugin.locked ? "&8▪ &fДо открытия: &e" + plugin.fmt(plugin.timer) : "&8▪ &fИсчезнет через: &c" + plugin.fmt(plugin.timer)));
         } else {
             lore.add(line(plugin, "&8▪ &fСтатус: &eОжидание"));
             lore.add(line(plugin, "&8▪ &fЗапуск: &eЧерез /golos"));
@@ -58,8 +58,8 @@ public class EventsGui implements Listener {
 
         lore.add(line(plugin, ""));
         lore.add(line(plugin, "&7Возможные редкости:"));
-        lore.add(line(plugin, " &8• &fОбычный  &8• &5Эпический"));
-        lore.add(line(plugin, " &8• &6Легендарный  &8• &cДонатный"));
+        lore.add(line(plugin, " &8• &fОбычный  &8• &bРедкий"));
+        lore.add(line(plugin, " &8• &5Эпический  &8• &6Легендарный"));
 
         meta.lore(lore);
         chest.setItemMeta(meta);
